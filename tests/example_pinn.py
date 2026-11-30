@@ -1044,7 +1044,7 @@ def create_plots(Nrun, log_results, run_experiments):
         "red",
         alpha=0.3,
     )
-    plt.ylabel("MSE on test set")
+    plt.ylabel("Error on test set")
     plt.xlabel("Time (s)")
     # plt.ylim(1e-10, 100)
     # plt.xlim(0, 100)

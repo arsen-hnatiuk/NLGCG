@@ -897,7 +897,7 @@ def create_plots(Nrun, log_results, run_experiments):
     for array, name, style, color in zip(
         [nlgcg_supports_mean, actives], names, styles, colors
     ):
-        ax.semilogx(np.arange(len(array)), array, style, label=name, color=color)
+        ax.plot(np.arange(len(array)), array, style, label=name, color=color)
     ax.fill(
         np.hstack(
             (
@@ -907,9 +907,8 @@ def create_plots(Nrun, log_results, run_experiments):
         ),
         np.hstack(
             (
-                np.array(nlgcg_supports_mean) - np.array(nlgcg_supports_std),
-                np.array(nlgcg_supports_mean)[::-1]
-                + np.array(nlgcg_supports_std)[::-1],
+                np.max(bring_to_same_length(nlgcg_supports), axis=0),
+                np.min(bring_to_same_length(nlgcg_supports), axis=0)[::-1],
             )
         ),
         "tab:blue",
