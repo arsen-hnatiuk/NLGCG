@@ -19,6 +19,7 @@ class SSN_RKHS:
         maximum_iterations: int = 1000,
         log_results: bool = True,
     ) -> None:
+        self.machine_precision = 5e-14
         self.alpha = alpha
         self.g = g
         self.p = p  # -f'
@@ -31,9 +32,13 @@ class SSN_RKHS:
     def Psi(self, u: np.ndarray) -> np.ndarray:
         # sup_v <p(u),v-u>+g(u)-g(v)
         u = u.copy()
+        u_norm = np.linalg.norm(u, ord=1)
         p = self.p(u)
-        constant_part = -np.matmul(p, u) + self.g(u)
-        variable_part = max(0, self.M * (np.max(np.absolute(p)) - self.alpha))
+        if u_norm:
+            constant_part = (-np.matmul(p, u) + self.g(u)) / u_norm
+        else:
+            constant_part = 0
+        variable_part = max(0, np.max(np.abs(p)) - self.alpha)
         return constant_part + variable_part
 
     def prox(self, q: np.ndarray) -> np.ndarray:
@@ -71,7 +76,7 @@ class SSN_RKHS:
             left_hand = Id + (self.hessian - Id) @ self.grad_prox(q)
             theta = theta / 10
             qdiff = tol + 1
-            while qdiff >= tol:
+            while qdiff >= self.machine_precision:
                 theta = 2 * theta
                 try:
                     direction = np.linalg.solve(left_hand + theta * Id, right_hand)
@@ -92,11 +97,11 @@ class SSN_RKHS:
             psi_val = self.Psi(prox_q)
             k += 1
 
-        # if self.log_results:
-        #     logging.info(
-        #         f"SSN in {len(prox_q)} dimensions converged in {k} iterations to tolerance {tol:.3E}"
-        #     )
-        if self.j(prox_q) <= initial_j:
-            return prox_q
-        else:
-            return u_0
+        if self.log_results:
+            logging.info(
+                f"SSN in {len(prox_q)} dimensions converged in {k} iterations to tolerance {tol:.3E}"
+            )
+        if k == 0:
+            if self.j(q) < self.j(prox_q):
+                return q
+        return prox_q

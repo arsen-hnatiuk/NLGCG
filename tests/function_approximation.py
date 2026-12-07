@@ -782,7 +782,7 @@ def create_plots(Nrun, log_results, run_experiments):
         "tab:blue",
         alpha=0.3,
     )
-    plt.ylabel("MSE on test set")
+    plt.ylabel("Error on test set")
     plt.xlabel("Time (s)")
     # plt.ylim(1e-5, 1e-0)
     # plt.xlim(0, 100)
@@ -848,7 +848,7 @@ def create_plots(Nrun, log_results, run_experiments):
     for array, name, style, color in zip(
         [nlgcg_supports_mean, actives], names, styles, colors
     ):
-        ax.semilogx(np.arange(len(array)), array, style, label=name, c=color)
+        ax.plot(np.arange(len(array)), array, style, label=name, c=color)
     ax.fill(
         np.hstack(
             (
@@ -858,9 +858,8 @@ def create_plots(Nrun, log_results, run_experiments):
         ),
         np.hstack(
             (
-                np.array(nlgcg_supports_mean) - np.array(nlgcg_supports_std),
-                np.array(nlgcg_supports_mean)[::-1]
-                + np.array(nlgcg_supports_std)[::-1],
+                np.max(bring_to_same_length(nlgcg_supports), axis=0),
+                np.min(bring_to_same_length(nlgcg_supports), axis=0)[::-1],
             )
         ),
         "tab:blue",
@@ -875,7 +874,7 @@ def create_plots(Nrun, log_results, run_experiments):
     plt.close()
 
     # Plot pruning of Particle Descent
-    thresholds = np.linspace(0, 0.01, 26)
+    thresholds = np.linspace(0, 0.02, 26)
     max_coef = np.max(np.abs(u_particle.coefficients))
     pruned_test_vals = []
     pruned_support_sizes = []
@@ -895,12 +894,13 @@ def create_plots(Nrun, log_results, run_experiments):
     fig, ax1 = plt.subplots(figsize=(5, 4))
     ax2 = ax1.twinx()
     (p1,) = ax1.semilogy(
-        thresholds, pruned_test_vals, "-", label="MSE on test set", color="darkred"
+        thresholds, pruned_test_vals, "-", label="Error on test set", color="darkred"
     )
     (p2,) = ax2.plot(
         thresholds, pruned_support_sizes, "-", label="Support size", color="lightpink"
     )
-    ax1.set_ylabel("MSE on test set")
+    ax1.tick_params(axis='x', labelrotation=45)
+    ax1.set_ylabel("Error on test set")
     ax2.set_ylabel("Support size")
     ax1.set_xlabel("Pruning threshold")
     ax1.legend(handles=[p1, p2], loc="upper center")

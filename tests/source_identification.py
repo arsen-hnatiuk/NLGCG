@@ -41,7 +41,7 @@ true_weights = np.array([1, -0.7, 0.8])
 optimum = 0.238290673266492
 resolution = 0.1  # time resolution for the plots (seconds)
 frame_size = 1000  # Time frame tracked for the residuals (seconds)
-temperature = 0.1
+temperature = 1
 tol = 1e-12
 newton_tolerance = 1e-1  # 2e-2
 

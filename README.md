@@ -22,18 +22,18 @@ pip install -e .[tests]
 
 To recreate the experiments from the paper, run
 ```
-python tests/example_signal.py
-python tests/example_function_approximation.py
-python tests/exampe_gmm.py
-python tests/example_pinn.py
-python tests/example_source_identificytion.py
+python tests/signal_processing.py
+python tests/function_approximation.py
+python tests/gmm.py
+python tests/pinn.py
+python tests/source_identificytion.py
 ```
 
 To run the experiments, add the `--run_experiments` argument. Otherwise, the code assumes that the experiments have already been run and only generates plots. For verbose outputs, add the `--verbose` argument.
 
-The generate the particle descent matrices in the signal processing experiment, add the `--particle_matrix` argument.
+The generate the particle descent matrices in the signal processing experiment, add the `--particle_matrix` argument. To generate the plot of the true and predicted sources in the GMM experiment, add the `--plot_solutions` argument.
 
-The source identification example only serves to generate the NLGCG aglorithm visualization plot from page ... of the manuscript.
+The source identification experiment only serves to generate the NLGCG aglorithm visualization plot from page ... of the manuscript.
 
 ### Troubleshooting
 

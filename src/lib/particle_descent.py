@@ -33,7 +33,7 @@ class ParticleDescent:
         grad_f: Callable,
         do_linesearch: bool = True,
         do_pruning: bool = False,
-        grad_tolerance: float = 1e-9,
+        grad_tolerance: float = 5e-11,
         callback: Callable | None = None,
     ):
         self.m = m
@@ -237,8 +237,8 @@ class ParticleDescent:
                             # exit line-search and accept step
                             logging.warning(
                                 f"line-search failed in iteration {it}: value"
-                                f" - desired value is {decrease}, reduction is {objective_values[-1] - obj:1.3e},"
-                                f" gradient * step size is {pred:1.3e}, "
+                                f" - desired value is {decrease:.5e}, reduction is {objective_values[-1] - obj:1.5e},"
+                                f" gradient * step size is {pred:1.5e}, "
                             )
                             # breakpoint()
                             decrease = 0
@@ -300,7 +300,7 @@ class ParticleDescent:
             if (it + 1) % 1000 == 0:
                 if log_results:
                     logging.info(
-                        f"{it + 1}: supp: {Nparticle}, c value: {c:.3E},"
+                        f"{it + 1}: supp: {Nparticle}, gradient norm: {pred_raw:.3E}, c value: {c:.3E},"
                         f" a value: {self.a_parameter:.3E}, objective {obj:.14E}"
                     )
                 if self.callback is not None:
