@@ -560,11 +560,11 @@ class NLGCG:
                     full_parameters = np.hstack((parameters.flatten(), c_ks))
                 else:
                     full_parameters = parameters.flatten()
-                if log_results and len(full_parameters):
-                    e_vals = np.linalg.eigvals(self.hess_f_N(full_parameters))
-                    logging.info(
-                        f"Eigenvalues of Hess f_N. min: {np.min(e_vals):.3E}, max: {np.max(e_vals):.3E}"
-                    )
+                # if log_results and len(full_parameters):
+                #     e_vals = np.linalg.eigvals(self.hess_f_N(full_parameters))
+                #     logging.info(
+                #         f"Eigenvalues of Hess f_N. min: {np.min(e_vals):.3E}, max: {np.max(e_vals):.3E}"
+                #     )
 
                 full_parameters_new, newton_information = self.newton_step(
                     k=k,

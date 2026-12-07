@@ -1,10 +1,10 @@
+import logging
 import numpy as np
 import os
 import torch
 import jax
 import math
 import jax.numpy as jnp
-import logging
 import sys
 import joblib
 import pickle
@@ -62,7 +62,7 @@ perm = torch.randperm(sample_size_raw)
 X = np.array(X_all[perm[n_test:]])  # must be shape=(sample_size, d)
 
 
-def define_experiment():
+def define_experiment(alpha=alpha, tau=tau):
     @jax.jit
     def singleton_kernel_k(omega_1: np.ndarray, omega_2: np.ndarray):
         # omega_1 is 1D, omega_2 is 2D, output vector
@@ -158,7 +158,7 @@ def define_experiment():
     )
 
 
-def define_nlgcg_experiment():
+def define_nlgcg_experiment(alpha=alpha, tau=tau):
     from nlgcg import NLGCG
 
     (
@@ -175,7 +175,7 @@ def define_nlgcg_experiment():
         grad_p,
         hess_p,
         grad_j_N,
-    ) = define_experiment()
+    ) = define_experiment(alpha, tau)
     exp = NLGCG(
         g=g,
         kernel_k=kernel_k,
@@ -260,6 +260,31 @@ def compute_experiments(Nrun, log_results):
         del exp_nlgcg
         jax.clear_caches()
 
+def compute_experiments_for_plot(log_results, alpha_tau_pairs):
+    # NLGCG
+    for i, (alpha, tau) in enumerate(alpha_tau_pairs):
+        logging.info(f"Running NLGCG (alpha {alpha:.3e}, tau {tau:.3e})")
+        exp_nlgcg = define_nlgcg_experiment(alpha=alpha, tau=tau)
+        (
+            us_nlgcg,
+            cs_nlgcg,
+            times_nlgcg,
+            supports_nlgcg,
+            inner_loop,
+            lgcg_lazy,
+            lgcg_total,
+            objective_values_nlgcg,
+            dropped_tot,
+            epsilons,
+            all_information,
+        ) = exp_nlgcg.solve(
+            tol=tol, temperature=temperature, log_results=log_results
+        )
+        with open(f"{results_dir}/alpha_tau_pair_{i}.pkl", "wb") as file:
+            pickle.dump(us_nlgcg[-1], file)
+        del exp_nlgcg
+        jax.clear_caches()
+
 
 def create_plots(Nrun, log_results, run_experiments):
     if run_experiments:
@@ -316,12 +341,12 @@ def create_plots(Nrun, log_results, run_experiments):
     nlgcg_supports_std = np.std(bring_to_same_length(nlgcg_supports), axis=0)
 
     # Particle descent metrics from cluster
-    particle_descent_times = np.array(joblib.load(module_path / "tests/times.joblib"))
+    particle_descent_times = np.array(joblib.load(module_path / "tests/precomputed_runs/times.joblib"))
     particle_descent_supports = np.array(
-        joblib.load(module_path / "tests/supports.joblib")
+        joblib.load(module_path / "tests/precomputed_runs/supports.joblib")
     )
     particle_descent_objectives = np.array(
-        joblib.load(module_path / "tests/objectives.joblib")
+        joblib.load(module_path / "tests/precomputed_runs/objectives.joblib")
     )
     particle_descent_residuals = adapt_time(
         particle_descent_times,
@@ -414,57 +439,93 @@ def create_plots(Nrun, log_results, run_experiments):
     plt.savefig(results_dir / "supports.png", bbox_inches="tight")
     plt.close()
 
-    # Plot the true and predicted sources
-    fig, ax = plt.subplots(figsize=(5, 4))
-    predicted_weights = u_nlgcg.coefficients / np.linalg.norm(u_nlgcg.coefficients)
-    for i, x in enumerate(u_nlgcg.support):
-        if not i:
-            ax.add_patch(
-                plt.Circle(
-                    (x[0], x[1]),
-                    radius=max(1, predicted_weights[i] * 10),
-                    color="blue",
-                    fill=False,
-                    alpha=0.5,
-                    label="Predicted source",
-                )
+def plot_solutions(log_results, run_experiments):
+    alpha_tau_pairs = [(1e-4, 0.1), (1e-4, 1), (1e-3, 0.1), (1e-5, 1)]
+
+    if run_experiments:
+        logging.info("Running all experiments")
+        compute_experiments_for_plot(log_results, alpha_tau_pairs)
+        logging.info("Processing results")
+    else:
+        logging.info("Skipping experiments, processing results")
+
+    # NLGCG
+    nlgcg_solutions = []
+    for i in range(len(alpha_tau_pairs)):
+        try:
+            filename = f"{results_dir}/alpha_tau_pair_{i}.pkl"
+            with open(filename, "rb") as file:
+                u_nlgcg = pickle.load(file)
+        except FileNotFoundError:
+            text_bit = filename.split("/")[-1].split(".")[0]
+            run_number = text_bit.split("_")[1]
+            logging.error(
+                f"NLGCG run for alpha-tau pair number {run_number} not found. Use --run_experiments to generate results."
             )
-        else:
-            ax.add_patch(
-                plt.Circle(
-                    (x[0], x[1]),
-                    radius=max(1, predicted_weights[i] * 10),
-                    color="blue",
-                    fill=False,
-                    alpha=0.5,
+            return
+        nlgcg_solutions.append(u_nlgcg)
+
+
+    logging.getLogger().setLevel(logging.WARNING)  # Supress logging
+
+    true_legend = False
+    predicted_legend = False
+    fig, axes = plt.subplots(2, 2, figsize=(8, 8))
+    for ax, solution, alpha_tau_pair in zip(axes.flatten(), nlgcg_solutions, alpha_tau_pairs):
+        alpha, tau = alpha_tau_pair
+        # Plot the true sources
+        for i, (x, true_weight) in enumerate(zip(true_means, probs)):
+            if true_legend:
+                ax.add_patch(
+                    plt.Circle(
+                        (x[0], x[1]),
+                        radius=max(0.5, true_weight * 10),
+                        color="red",
+                        fill=False,
+                        alpha=1,
+                    )
                 )
-            )
-    for i, (x, true_weight) in enumerate(zip(true_means, probs)):
-        if not i:
-            ax.add_patch(
-                plt.Circle(
-                    (x[0], x[1]),
-                    radius=max(1, true_weight * 10),
-                    color="red",
-                    fill=False,
-                    alpha=0.5,
-                    label="True source",
+            else:
+                ax.add_patch(
+                    plt.Circle(
+                        (x[0], x[1]),
+                        radius=max(0.5, true_weight * 10),
+                        color="red",
+                        fill=False,
+                        alpha=1,
+                        label="True source",
+                    )
                 )
-            )
-        else:
-            ax.add_patch(
-                plt.Circle(
-                    (x[0], x[1]),
-                    radius=max(1, true_weight * 10),
-                    color="red",
-                    fill=False,
-                    alpha=0.5,
+                true_legend = True
+        # Plot the predicted sources
+        predicted_weights = solution.coefficients / np.linalg.norm(solution.coefficients)
+        for i, x in enumerate(solution.support):
+            if predicted_legend:
+                ax.add_patch(
+                    plt.Circle(
+                        (x[0], x[1]),
+                        radius=max(0.5, predicted_weights[i] * 10),
+                        color="blue",
+                        fill=False,
+                        alpha=1,
+                    )
                 )
-            )
-    ax.set_xlim(Omega[0][0], Omega[0][1])
-    ax.set_ylim(Omega[1][0], Omega[1][1])
-    ax.set_xlabel("True and predicted sources")
-    ax.legend()
+            else:
+                ax.add_patch(
+                    plt.Circle(
+                        (x[0], x[1]),
+                        radius=max(0.5, predicted_weights[i] * 10),
+                        color="blue",
+                        fill=False,
+                        alpha=1,
+                        label="Predicted source",
+                    )
+                )
+                predicted_legend = True
+        ax.set_xlim(Omega[0][0], Omega[0][1])
+        ax.set_ylim(Omega[1][0], Omega[1][1])
+        ax.set_xlabel(rf"$\alpha={alpha:.1e}$, $\tau={tau}$")
+    fig.legend(loc="outside lower center", ncols=2)
     plt.savefig(results_dir / "sources.png", bbox_inches="tight")
     plt.close()
 
@@ -483,6 +544,11 @@ if __name__ == "__main__":
         help="Directory for plots",
     )
     parser.add_argument(
+        "--plot_solutions",
+        action=argparse.BooleanOptionalAction,
+        help="Generate a plot of solution supports instead of algorithm comparison",
+    )
+    parser.add_argument(
         "--verbose",
         action=argparse.BooleanOptionalAction,
         help="Extensive logging",
@@ -498,6 +564,9 @@ if __name__ == "__main__":
     results_dir = Path(args.results_dir)
     results_dir.mkdir(parents=True, exist_ok=True)
 
-    create_plots(
-        Nrun=args.Nrun, log_results=args.verbose, run_experiments=args.run_experiments
-    )
+    if args.plot_solutions:
+        plot_solutions(log_results=args.verbose, run_experiments=args.run_experiments)
+    else:
+        create_plots(
+            Nrun=args.Nrun, log_results=args.verbose, run_experiments=args.run_experiments
+        )

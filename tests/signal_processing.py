@@ -46,7 +46,7 @@ optimum = 0.21975385192787872
 tol = 1e-10
 resolution = 0.1  # time resolution for the plots (seconds)
 frame_size = 100  # Time frame tracked for the residuals (seconds)
-temperature = 0.1
+temperature = 1
 newton_tolerance = 1  # 2e-2
 
 
@@ -197,7 +197,7 @@ def define_nlgcg_experiment():
     return exp, p
 
 
-def define_particle_descent_experiment(m=50, a_parameter=0.001, b_parameter=0.0005):
+def define_particle_descent_experiment(m=50, a_parameter=0.001, b_parameter=0.0005, grad_tolerance=5e-11):
     from src.lib.particle_descent import ParticleDescent
 
     (
@@ -232,6 +232,7 @@ def define_particle_descent_experiment(m=50, a_parameter=0.001, b_parameter=0.00
         kernel_dim=len(target),
         alpha=alpha,
         grad_f=grad_f,
+        grad_tolerance=grad_tolerance
     )
     return exp
 
@@ -283,13 +284,14 @@ def define_adaptive_refinement_experiment():
 
 def particle_matrix_get_experiment():
     # set paramter_factors like this for now, will be set directly before solve
+    grad_tolerance = 1e-9
     a_parameter = 0.0000001
     b_parameter_factor = 0.1
     b_parameter = b_parameter_factor * a_parameter
     # set Nparticle to 0 for now, will be set directly before solve
     Nparticle = 0
     exp = define_particle_descent_experiment(
-        m=Nparticle, a_parameter=a_parameter, b_parameter=b_parameter
+        m=Nparticle, a_parameter=a_parameter, b_parameter=b_parameter, grad_tolerance=grad_tolerance
     )
     return exp
 
