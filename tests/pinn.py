@@ -531,11 +531,11 @@ def compute_experiments(Nrun, log_results):
         del exp_nlgcg, true_function, us_nlgcg, cs_nlgcg
         jax.clear_caches()
 
-    # Particle Descent Stochastic
+    # CPGD Stochastic
     for i in range(Nrun):
         diverged = True
         while diverged:
-            logging.info(f"Running Particle descent (trial {i+1})")
+            logging.info(f"Running CPGD (trial {i+1})")
             (
                 exp_particle,
                 true_function,
@@ -642,16 +642,14 @@ def create_plots(Nrun, log_results, run_experiments):
         nlgcg_tests.append(local_test_values)
         nlgcg_supports.append(local_supports)
 
-    logging.info(
-        f"NLGCG converged in {(nlgcg_converged/Nrun)*100}% of cases."
-    )    
+    logging.info(f"NLGCG converged in {(nlgcg_converged/Nrun)*100}% of cases.")
 
     nlgcg_residuals_mean = np.mean(bring_to_same_length(nlgcg_residuals), axis=0)
     nlgcg_tests_mean = np.mean(bring_to_same_length(nlgcg_tests), axis=0)
     nlgcg_supports_mean = np.mean(bring_to_same_length(nlgcg_supports), axis=0)
     nlgcg_supports_std = np.std(bring_to_same_length(nlgcg_supports), axis=0)
 
-    # Particle Descent Stochastic
+    # CPGD Stochastic
     particle_residuals = []
     particle_tests = []
     particle_supports = []
@@ -664,7 +662,7 @@ def create_plots(Nrun, log_results, run_experiments):
     particle_supports_2 = []
     best_test_particle = np.inf
     for i in range(Nrun):
-        logging.info(f"Processing Particle descent (trial {i+1})")
+        logging.info(f"Processing CPGD (trial {i+1})")
 
         try:
             filename = f"{results_dir}/particle_{i}.pkl"
@@ -829,9 +827,7 @@ def create_plots(Nrun, log_results, run_experiments):
         )
         particle_tests_2.append(local_test_values_particle_2)
 
-    logging.info(
-        f"Particle descent converged in {(particle_converged/Nrun)*100}% of cases."
-    )  
+    logging.info(f"CPGD converged in {(particle_converged/Nrun)*100}% of cases.")
 
     particle_residuals_mean = np.mean(bring_to_same_length(particle_residuals), axis=0)
     particle_residuals_mean_1 = np.mean(
@@ -855,8 +851,10 @@ def create_plots(Nrun, log_results, run_experiments):
     particle_supports_std_2 = np.std(bring_to_same_length(particle_supports_2), axis=0)
 
     logging.info(
-        rf"Best test value NLGCG: {best_test_nlgcg:.3E}, Particle Descent: {best_test_particle:.3E}, Particle Descent, $\vartheta={float(pruning_thresholds[0])}$: {best_test_particle_1:.3E}, Particle Descent, $\vartheta={float(pruning_thresholds[1])}$: {best_test_particle_2:.3E}"
+        rf"Best test value NLGCG: {best_test_nlgcg:.3E}, CPGD: {best_test_particle:.3E}, CPGD, $\vartheta={float(pruning_thresholds[0])}$: {best_test_particle_1:.3E}, CPGD, $\vartheta={float(pruning_thresholds[1])}$: {best_test_particle_2:.3E}"
     )
+
+    logging.info("Generating plots")
 
     logging.getLogger().setLevel(logging.WARNING)  # Supress logging
 
@@ -864,9 +862,9 @@ def create_plots(Nrun, log_results, run_experiments):
     fig, ax = plt.subplots(figsize=(5, 4))
     names = [
         "NLGCG",
-        rf"Particle Descent, $\vartheta={float(0)}$",
-        rf"Particle Descent, $\vartheta={float(pruning_thresholds[0])}$",
-        rf"Particle Descent, $\vartheta={float(pruning_thresholds[1])}$",
+        rf"CPGD, $\vartheta={float(0)}$",
+        rf"CPGD, $\vartheta={float(pruning_thresholds[0])}$",
+        rf"CPGD, $\vartheta={float(pruning_thresholds[1])}$",
     ]
     styles = ["-", "--", "--", "--"]
     colors = ["tab:blue", "tab:orange", "gold", "red"]
@@ -960,9 +958,9 @@ def create_plots(Nrun, log_results, run_experiments):
     fig, ax = plt.subplots(figsize=(5, 4))
     names = [
         "NLGCG",
-        rf"Particle Descent, $\vartheta={float(0)}$",
-        rf"Particle Descent, $\vartheta={float(pruning_thresholds[0])}$",
-        rf"Particle Descent, $\vartheta={float(pruning_thresholds[1])}$",
+        rf"CPGD, $\vartheta={float(0)}$",
+        rf"CPGD, $\vartheta={float(pruning_thresholds[0])}$",
+        rf"CPGD, $\vartheta={float(pruning_thresholds[1])}$",
     ]
     styles = ["-", "--", "--", "--"]
     colors = ["tab:blue", "tab:orange", "gold", "red"]
@@ -1056,9 +1054,9 @@ def create_plots(Nrun, log_results, run_experiments):
     fig, ax = plt.subplots(figsize=(5, 4))
     names = [
         "NLGCG",
-        rf"Particle Descent, $\vartheta={float(0)}$",
-        rf"Particle Descent, $\vartheta={float(pruning_thresholds[0])}$",
-        rf"Particle Descent, $\vartheta={float(pruning_thresholds[1])}$",
+        rf"CPGD, $\vartheta={float(0)}$",
+        rf"CPGD, $\vartheta={float(pruning_thresholds[0])}$",
+        rf"CPGD, $\vartheta={float(pruning_thresholds[1])}$",
     ]
     styles = ["-", "--", "--", "--"]
     colors = ["tab:blue", "tab:orange", "gold", "red"]
@@ -1180,7 +1178,7 @@ def create_plots(Nrun, log_results, run_experiments):
     ax1.set_xlabel("True function")
     for pred_vals, name, u, ax in zip(
         [pred_vals_nlgcg, pred_vals_particle],
-        ["NLGCG", "Particle Descent"],
+        ["NLGCG", "CPGD"],
         [u_nlgcg, u_particle],
         [ax2, ax3],
     ):

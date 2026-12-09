@@ -259,6 +259,8 @@ def create_plots(Nrun, log_results, run_experiments):
         )
         return
 
+    logging.info("Generating plots")
+
     logging.getLogger().setLevel(logging.WARNING)  # Supress logging
 
     # Plot particles motion

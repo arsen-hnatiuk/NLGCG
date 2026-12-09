@@ -363,7 +363,7 @@ def define_adaptive_refinement_experiment():
         hess_f=hess_f,
         ssn_steps=1000,
     )
-    return exp, test_f, test_kernel, test_target,test_observations
+    return exp, test_f, test_kernel, test_target, test_observations
 
 
 def adapt_time(times, residuals, frame=100, resolution=1):
@@ -434,12 +434,12 @@ def compute_experiments(Nrun, log_results):
         del exp_nlgcg
         jax.clear_caches()
 
-    # Particle Descent Stochastic
+    # CPGD Stochastic
     particle_converged = 0
     for i in range(Nrun):
         diverged = True
         while diverged:
-            logging.info(f"Running Particle descent (trial {i+1})")
+            logging.info(f"Running CPGD (trial {i+1})")
             (
                 exp_particle,
                 test_f,
@@ -464,9 +464,7 @@ def compute_experiments(Nrun, log_results):
             pickle.dump((us_particle, cs_particle, times_particle), file)
         if objective_values_particle[-1] - optimum < 1e-5:
             particle_converged += 1
-    logging.info(
-        f"Particle descent converged in {(particle_converged/Nrun)*100}% of cases."
-    )
+    logging.info(f"CPGD converged in {(particle_converged/Nrun)*100}% of cases.")
 
     # Adaptive Refinement
     logging.info("Running adaptive refinement")
@@ -562,18 +560,20 @@ def create_plots(Nrun, log_results, run_experiments):
 
     nlgcg_residuals_mean = np.mean(bring_to_same_length(nlgcg_residuals), axis=0)
     nlgcg_tests_mean = np.mean(bring_to_same_length(nlgcg_tests), axis=0)
-    nlgcg_supports_time_mean = np.mean(bring_to_same_length(nlgcg_supports_time), axis=0)
+    nlgcg_supports_time_mean = np.mean(
+        bring_to_same_length(nlgcg_supports_time), axis=0
+    )
     nlgcg_supports_mean = np.mean(bring_to_same_length(nlgcg_supports), axis=0)
     nlgcg_supports_std = np.std(bring_to_same_length(nlgcg_supports), axis=0)
 
-    # Particle Descent Stochastic
+    # CPGD Stochastic
     particle_residuals = []
     particle_tests = []
     particle_supports = []
     best_test_particle = np.inf
     particle_converged = 0
     for i in range(Nrun):
-        logging.info(f"Processing Particle descent (trial {i+1})")
+        logging.info(f"Processing CPGD (trial {i+1})")
 
         try:
             filename = f"{results_dir}/particle_{i}.pkl"
@@ -629,7 +629,7 @@ def create_plots(Nrun, log_results, run_experiments):
     particle_supports_mean = np.mean(bring_to_same_length(particle_supports), axis=0)
     particle_supports_std = np.std(bring_to_same_length(particle_supports), axis=0)
 
-    logging.info(f"Particle descent converged in {(particle_converged/Nrun)*100}% of cases.")
+    logging.info(f"CPGD converged in {(particle_converged/Nrun)*100}% of cases.")
 
     # Adaptive refinement
     logging.info("Processing Adaptive refinement")
@@ -680,11 +680,13 @@ def create_plots(Nrun, log_results, run_experiments):
     adaptive_converged = objective_values_adaptive[-1] - optimum < 1e-5
     logging.info(f"Adaptive refinement converged: {adaptive_converged}")
 
+    logging.info("Generating plots")
+
     logging.getLogger().setLevel(logging.WARNING)  # Supress logging
 
     # Plot residuals
     fig, ax = plt.subplots(figsize=(5, 4))
-    names = ["NLGCG", "Particle Descent", "Adaptive Refinement"]
+    names = ["NLGCG", "CPGD", "Adaptive Refinement"]
     styles = ["-", "--", ":"]
     colors = ["tab:blue", "tab:orange", "tab:green"]
     for array, name, style, color in zip(
@@ -738,7 +740,7 @@ def create_plots(Nrun, log_results, run_experiments):
 
     # Plot test scores
     fig, ax = plt.subplots(figsize=(5, 4))
-    names = ["NLGCG", "Particle Descent", "Adaptive Refinement"]
+    names = ["NLGCG", "CPGD", "Adaptive Refinement"]
     styles = ["-", "--", ":"]
     colors = ["tab:blue", "tab:orange", "tab:green"]
     for array, name, style, color in zip(
@@ -792,7 +794,7 @@ def create_plots(Nrun, log_results, run_experiments):
 
     # Plot supports
     fig, ax = plt.subplots(figsize=(5, 4))
-    names = ["NLGCG", "Particle Descent", "Adaptive Refinement"]
+    names = ["NLGCG", "CPGD", "Adaptive Refinement"]
     styles = ["-", "--", ":"]
     for array, name, style, color in zip(
         [nlgcg_supports_time_mean, particle_supports_mean, supports_adaptive],
@@ -800,7 +802,9 @@ def create_plots(Nrun, log_results, run_experiments):
         styles,
         colors,
     ):
-        ax.plot(resolution*np.arange(len(array)), array, style, label=name, color=color)
+        ax.plot(
+            resolution * np.arange(len(array)), array, style, label=name, color=color
+        )
     ax.fill(
         np.hstack(
             (
@@ -873,7 +877,7 @@ def create_plots(Nrun, log_results, run_experiments):
     plt.savefig(results_dir / "coefficients.png", bbox_inches="tight")
     plt.close()
 
-    # Plot pruning of Particle Descent
+    # Plot pruning of CPGD
     thresholds = np.linspace(0, 0.02, 26)
     max_coef = np.max(np.abs(u_particle.coefficients))
     pruned_test_vals = []
@@ -899,7 +903,7 @@ def create_plots(Nrun, log_results, run_experiments):
     (p2,) = ax2.plot(
         thresholds, pruned_support_sizes, "-", label="Support size", color="lightpink"
     )
-    ax1.tick_params(axis='x', labelrotation=45)
+    ax1.tick_params(axis="x", labelrotation=45)
     ax1.set_ylabel("Error on test set")
     ax2.set_ylabel("Support size")
     ax1.set_xlabel("Pruning threshold")
@@ -911,9 +915,15 @@ def create_plots(Nrun, log_results, run_experiments):
     x = test_observations[:, 0]
     y = test_observations[:, 1]
     true_vals = true_function(test_observations)
-    pred_vals_nlgcg = u_nlgcg.duality_pairing(test_kernel) + c_nlgcg * np.ones(test_target.shape)
-    pred_vals_particle = u_particle.duality_pairing(test_kernel) + c_particle * np.ones(test_target.shape)
-    pred_vals_adaptive = u_adaptive.duality_pairing(test_kernel) + c_adaptive * np.ones(test_target.shape)
+    pred_vals_nlgcg = u_nlgcg.duality_pairing(test_kernel) + c_nlgcg * np.ones(
+        test_target.shape
+    )
+    pred_vals_particle = u_particle.duality_pairing(test_kernel) + c_particle * np.ones(
+        test_target.shape
+    )
+    pred_vals_adaptive = u_adaptive.duality_pairing(test_kernel) + c_adaptive * np.ones(
+        test_target.shape
+    )
     fig, axes = plt.subplots(2, 2, figsize=(10, 8))
     ax1 = axes[0, 0]
     ax2 = axes[0, 1]
@@ -926,7 +936,7 @@ def create_plots(Nrun, log_results, run_experiments):
     ax1.set_xlabel("True function")
     for pred_vals, name, u, ax in zip(
         [pred_vals_nlgcg, pred_vals_particle, pred_vals_adaptive],
-        ["NLGCG", "Particle Descent", "Adaptive Refinement"],
+        ["NLGCG", "CPGD", "Adaptive Refinement"],
         [u_nlgcg, u_particle, u_adaptive],
         [ax2, ax3, ax4],
     ):
@@ -955,7 +965,7 @@ def create_plots(Nrun, log_results, run_experiments):
     logging.getLogger().setLevel(logging.INFO)  # Reinstate logging
 
     logging.info(
-        f"Best test value NLGCG: {best_test_nlgcg:.3E}, Particle Descent: {best_test_particle:.3E}, Adaptive Refinement: {best_test_adaptive:.3E}"
+        f"Best test value NLGCG: {best_test_nlgcg:.3E}, CPGD: {best_test_particle:.3E}, Adaptive Refinement: {best_test_adaptive:.3E}"
     )
 
 
