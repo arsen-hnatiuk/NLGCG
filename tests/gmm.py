@@ -439,7 +439,7 @@ def create_plots(Nrun, log_results, run_experiments):
     plt.ylabel("Objective residual")
     plt.xlabel("Time (s)")
     plt.ylim(1e-10, 1e-2)
-    plt.xlim(0, 400)
+    # plt.xlim(0, 400)
     ax.legend()
     plt.savefig(results_dir / "residuals.png", bbox_inches="tight")
     plt.close()
