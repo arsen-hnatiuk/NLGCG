@@ -703,7 +703,7 @@ def create_plots(Nrun, log_results, run_experiments):
             resolution=resolution,
         )
         nlgcg_residuals.append(local_residuals)
-        nlgcg_supports_time.append(supports_nlgcg)
+        nlgcg_supports_time.append(local_supports)
         u_opt = us_nlgcg[-1]
         c_opt = cs_nlgcg[-1]
 
