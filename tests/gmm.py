@@ -40,7 +40,7 @@ alpha = 1e-4
 tau = 0.1
 endpoint = False
 max_radius = (Omega[0][1] - Omega[0][0]) / 100
-optimum = 0.000218755398904130
+optimum = 0.00025577962406460975
 resolution = 1  # time resolution for the plots (seconds)
 frame_size = 1000  # Time frame tracked for the residuals (seconds)
 tol = 1e-12
@@ -88,7 +88,7 @@ def define_experiment(alpha=alpha, tau=tau):
 
     kernel_s = jax.vmap(singleton_kernel_s)
 
-    loss_offset = 0.003756  # float(1.0 / (2 * sample_size * (4 * math.pi * tau**2)))
+    loss_offset = 3.793024225160479546E-03 # From the FS&P implementation
 
     @jax.jit
     def g(w: np.ndarray) -> float:
