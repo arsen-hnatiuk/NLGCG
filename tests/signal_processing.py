@@ -197,7 +197,9 @@ def define_nlgcg_experiment():
     return exp, p
 
 
-def define_particle_descent_experiment(m=50, a_parameter=0.001, b_parameter=0.0005, grad_tolerance=5e-11):
+def define_particle_descent_experiment(
+    m=50, a_parameter=0.001, b_parameter=0.0005, grad_tolerance=5e-11
+):
     from src.lib.particle_descent import ParticleDescent
 
     (
@@ -232,7 +234,7 @@ def define_particle_descent_experiment(m=50, a_parameter=0.001, b_parameter=0.00
         kernel_dim=len(target),
         alpha=alpha,
         grad_f=grad_f,
-        grad_tolerance=grad_tolerance
+        grad_tolerance=grad_tolerance,
     )
     return exp
 
@@ -291,7 +293,10 @@ def particle_matrix_get_experiment():
     # set Nparticle to 0 for now, will be set directly before solve
     Nparticle = 0
     exp = define_particle_descent_experiment(
-        m=Nparticle, a_parameter=a_parameter, b_parameter=b_parameter, grad_tolerance=grad_tolerance
+        m=Nparticle,
+        a_parameter=a_parameter,
+        b_parameter=b_parameter,
+        grad_tolerance=grad_tolerance,
     )
     return exp
 
@@ -607,11 +612,11 @@ def compute_experiments(Nrun, log_results):
         del exp_nlgcg
         jax.clear_caches()
 
-    # Particle Descent Stochastic
+    # CPGD Stochastic
     for i in range(Nrun):
         diverged = True
         while diverged:
-            logging.info(f"Running Particle descent (trial {i+1})")
+            logging.info(f"Running CPGD (trial {i+1})")
             exp_particle = define_particle_descent_experiment()
             (
                 us_particle,
@@ -642,7 +647,9 @@ def compute_experiments(Nrun, log_results):
         times_adaptive,
         actives,
         supports_adaptive,
-    ) = exp_adaptive.solve(max_time=frame_size, log_results=log_results, optimum=optimum)
+    ) = exp_adaptive.solve(
+        max_time=frame_size, log_results=log_results, optimum=optimum
+    )
     del exp_adaptive
     jax.clear_caches()
     with open(f"{results_dir}/adaptive_0.pkl", "wb") as file:
@@ -704,15 +711,17 @@ def create_plots(Nrun, log_results, run_experiments):
 
     nlgcg_residuals_mean = np.mean(bring_to_same_length(nlgcg_residuals), axis=0)
     nlgcg_supports_mean = np.mean(bring_to_same_length(nlgcg_supports), axis=0)
-    nlgcg_supports_time_mean = np.mean(bring_to_same_length(nlgcg_supports_time), axis=0)
+    nlgcg_supports_time_mean = np.mean(
+        bring_to_same_length(nlgcg_supports_time), axis=0
+    )
     nlgcg_supports_std = np.std(bring_to_same_length(nlgcg_supports), axis=0)
 
-    # Particle Descent Stochastic
+    # CPGD Stochastic
     particle_residuals = []
     particle_supports = []
     particle_converged = 0
     for i in range(Nrun):
-        logging.info(f"Processing Particle descent (trial {i+1})")
+        logging.info(f"Processing CPGD (trial {i+1})")
 
         try:
             filename = f"{results_dir}/particle_{i}.pkl"
@@ -742,9 +751,7 @@ def create_plots(Nrun, log_results, run_experiments):
         particle_residuals.append(local_residuals)
         particle_supports.append(supports_particle)
 
-    logging.info(
-        f"Particle descent converged in {(particle_converged/Nrun)*100}% of cases."
-    )
+    logging.info(f"CPGD converged in {(particle_converged/Nrun)*100}% of cases.")
 
     particle_residuals_mean = np.mean(bring_to_same_length(particle_residuals), axis=0)
     particle_supports_mean = np.mean(bring_to_same_length(particle_supports), axis=0)
@@ -785,11 +792,13 @@ def create_plots(Nrun, log_results, run_experiments):
     adaptive_converged = objective_values_adaptive[-1] - optimum < 1e-5
     logging.info(f"Adaptive refinement converged: {adaptive_converged}")
 
+    logging.info("Generating plots")
+
     logging.getLogger().setLevel(logging.WARNING)  # Supress logging
 
     # Plot residuals
     fig, ax = plt.subplots(figsize=(5, 4))
-    names = ["NLGCG", "Particle Descent", "Adaptive Refinement"]
+    names = ["NLGCG", "CPGD", "Adaptive Refinement"]
     styles = ["-", "--", ":"]
     colors = ["tab:blue", "tab:orange", "tab:green"]
     for array, name, style, color in zip(
@@ -843,7 +852,7 @@ def create_plots(Nrun, log_results, run_experiments):
 
     # Plot supports
     fig, ax = plt.subplots(figsize=(5, 4))
-    names = ["NLGCG", "Particle Descent", "Adaptive Refinement"]
+    names = ["NLGCG", "CPGD", "Adaptive Refinement"]
     styles = ["-", "--", ":"]
     for array, name, style, color in zip(
         [nlgcg_supports_time_mean, particle_supports_mean, supports_adaptive],
@@ -851,7 +860,9 @@ def create_plots(Nrun, log_results, run_experiments):
         styles,
         colors,
     ):
-        ax.plot(resolution * np.arange(len(array)), array, style, label=name, color=color)
+        ax.plot(
+            resolution * np.arange(len(array)), array, style, label=name, color=color
+        )
     ax.fill(
         np.hstack(
             (

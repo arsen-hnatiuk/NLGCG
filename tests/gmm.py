@@ -253,12 +253,16 @@ def compute_experiments(Nrun, log_results):
             epsilons,
             all_information,
         ) = exp_nlgcg.solve(
-            tol=tol, temperature=temperature, log_results=log_results, optimum=optimum
+            tol=tol,
+            temperature=temperature,
+            log_results=log_results,
+            optimum=optimum,
         )
         with open(f"{results_dir}/nlgcg_{i}.pkl", "wb") as file:
             pickle.dump((us_nlgcg, cs_nlgcg, times_nlgcg), file)
         del exp_nlgcg
         jax.clear_caches()
+
 
 def compute_experiments_for_plot(log_results, alpha_tau_pairs):
     # NLGCG
@@ -277,9 +281,7 @@ def compute_experiments_for_plot(log_results, alpha_tau_pairs):
             dropped_tot,
             epsilons,
             all_information,
-        ) = exp_nlgcg.solve(
-            tol=tol, temperature=temperature, log_results=log_results
-        )
+        ) = exp_nlgcg.solve(tol=tol, temperature=temperature, log_results=log_results)
         with open(f"{results_dir}/alpha_tau_pair_{i}.pkl", "wb") as file:
             pickle.dump(us_nlgcg[-1], file)
         del exp_nlgcg
@@ -340,26 +342,51 @@ def create_plots(Nrun, log_results, run_experiments):
     nlgcg_supports_mean = np.mean(bring_to_same_length(nlgcg_supports), axis=0)
     nlgcg_supports_std = np.std(bring_to_same_length(nlgcg_supports), axis=0)
 
-    # Particle descent metrics from cluster
-    particle_descent_times = np.array(joblib.load(module_path / "tests/precomputed_runs/times.joblib"))
-    particle_descent_supports = np.array(
-        joblib.load(module_path / "tests/precomputed_runs/supports.joblib")
+    # CPGD metrics from cluster
+    all_particle_descent_times = joblib.load(
+        module_path / "tests/precomputed_runs/all_times.joblib"
     )
-    particle_descent_objectives = np.array(
-        joblib.load(module_path / "tests/precomputed_runs/objectives.joblib")
+    all_particle_descent_supports = joblib.load(
+        module_path / "tests/precomputed_runs/all_supports.joblib"
     )
-    particle_descent_residuals = adapt_time(
-        particle_descent_times,
-        [obj - optimum for obj in particle_descent_objectives],
-        frame=frame_size,
-        resolution=resolution,
+    all_particle_descent_objectives = joblib.load(
+        module_path / "tests/precomputed_runs/all_objectives.joblib"
     )
-    particle_descent_supports = adapt_time(
-        particle_descent_times,
-        particle_descent_supports,
-        frame=frame_size,
-        resolution=resolution,
-    )
+    particle_residuals = []
+    particle_supports = []
+    particle_converged = 0
+    for i, (times, objectives, supports) in enumerate(
+        zip(
+            all_particle_descent_times,
+            all_particle_descent_objectives,
+            all_particle_descent_supports,
+        )
+    ):
+        logging.info(f"Processing FS&P (trial {i+1})")
+        if objectives[-1] - optimum < 1e-5:
+            particle_converged += 1
+        local_residuals = adapt_time(
+            times,
+            [obj - optimum for obj in objectives],
+            frame=frame_size,
+            resolution=resolution,
+        )
+        local_supports = adapt_time(
+            times,
+            supports,
+            frame=frame_size,
+            resolution=resolution,
+        )
+        particle_residuals.append(local_residuals)
+        particle_supports.append(local_supports)
+
+    logging.info(f"FS&P converged in {(particle_converged/Nrun)*100}% of cases.")
+
+    particle_residuals_mean = np.mean(bring_to_same_length(particle_residuals), axis=0)
+    particle_supports_mean = np.mean(bring_to_same_length(particle_supports), axis=0)
+    particle_supports_std = np.std(bring_to_same_length(particle_supports), axis=0)
+
+    logging.info("Generating plots")
 
     logging.getLogger().setLevel(logging.WARNING)  # Supress logging
 
@@ -369,7 +396,7 @@ def create_plots(Nrun, log_results, run_experiments):
     styles = ["-", "--"]
     colors = ["tab:blue", "tab:orange"]
     for array, name, style, color in zip(
-        [nlgcg_residuals_mean, particle_descent_residuals],
+        [nlgcg_residuals_mean, particle_residuals_mean],
         names,
         styles,
         colors,
@@ -393,10 +420,26 @@ def create_plots(Nrun, log_results, run_experiments):
         "tab:blue",
         alpha=0.3,
     )
+    ax.fill(
+        np.hstack(
+            (
+                resolution * np.arange(len(particle_residuals_mean)),
+                resolution * np.arange(len(particle_residuals_mean))[::-1],
+            )
+        ),
+        np.hstack(
+            (
+                np.max(bring_to_same_length(particle_residuals), axis=0),
+                np.min(bring_to_same_length(particle_residuals), axis=0)[::-1],
+            )
+        ),
+        "tab:orange",
+        alpha=0.3,
+    )
     plt.ylabel("Objective residual")
     plt.xlabel("Time (s)")
     plt.ylim(1e-10, 1e-2)
-    plt.xlim(0, 400)
+    # plt.xlim(0, 400)
     ax.legend()
     plt.savefig(results_dir / "residuals.png", bbox_inches="tight")
     plt.close()
@@ -408,13 +451,15 @@ def create_plots(Nrun, log_results, run_experiments):
     for array, name, style, color in zip(
         [
             nlgcg_supports_mean,
-            particle_descent_supports,
+            particle_supports_mean,
         ],
         names,
         styles,
         colors,
     ):
-        ax.plot(resolution * np.arange(len(array)), array, style, label=name, color=color)
+        ax.plot(
+            resolution * np.arange(len(array)), array, style, label=name, color=color
+        )
     ax.fill(
         np.hstack(
             (
@@ -431,6 +476,22 @@ def create_plots(Nrun, log_results, run_experiments):
         "tab:blue",
         alpha=0.3,
     )
+    ax.fill(
+        np.hstack(
+            (
+                np.arange(len(particle_supports_mean)),
+                np.arange(len(particle_supports_mean))[::-1],
+            )
+        ),
+        np.hstack(
+            (
+                np.max(bring_to_same_length(particle_supports), axis=0),
+                np.min(bring_to_same_length(particle_supports), axis=0)[::-1],
+            )
+        ),
+        "tab:orange",
+        alpha=0.3,
+    )
     plt.ylabel("Support points")
     plt.xlabel("Time (s)")
     # plt.ylim(1e-12, 100)
@@ -438,6 +499,7 @@ def create_plots(Nrun, log_results, run_experiments):
     ax.legend()
     plt.savefig(results_dir / "supports.png", bbox_inches="tight")
     plt.close()
+
 
 def plot_solutions(log_results, run_experiments):
     alpha_tau_pairs = [(1e-4, 0.1), (1e-4, 1), (1e-3, 0.1), (1e-5, 1)]
@@ -465,13 +527,16 @@ def plot_solutions(log_results, run_experiments):
             return
         nlgcg_solutions.append(u_nlgcg)
 
+    logging.info("Generating plots")
 
     logging.getLogger().setLevel(logging.WARNING)  # Supress logging
 
     true_legend = False
     predicted_legend = False
     fig, axes = plt.subplots(2, 2, figsize=(8, 8))
-    for ax, solution, alpha_tau_pair in zip(axes.flatten(), nlgcg_solutions, alpha_tau_pairs):
+    for ax, solution, alpha_tau_pair in zip(
+        axes.flatten(), nlgcg_solutions, alpha_tau_pairs
+    ):
         alpha, tau = alpha_tau_pair
         # Plot the true sources
         for i, (x, true_weight) in enumerate(zip(true_means, probs)):
@@ -498,7 +563,9 @@ def plot_solutions(log_results, run_experiments):
                 )
                 true_legend = True
         # Plot the predicted sources
-        predicted_weights = solution.coefficients / np.linalg.norm(solution.coefficients)
+        predicted_weights = solution.coefficients / np.linalg.norm(
+            solution.coefficients
+        )
         for i, x in enumerate(solution.support):
             if predicted_legend:
                 ax.add_patch(
@@ -568,5 +635,7 @@ if __name__ == "__main__":
         plot_solutions(log_results=args.verbose, run_experiments=args.run_experiments)
     else:
         create_plots(
-            Nrun=args.Nrun, log_results=args.verbose, run_experiments=args.run_experiments
+            Nrun=args.Nrun,
+            log_results=args.verbose,
+            run_experiments=args.run_experiments,
         )

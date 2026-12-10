@@ -47,7 +47,7 @@ class AdaptiveRefinement:
         self.p = p
         self.grad_p = grad_p
         self.hess_p = hess_p
-        self.inverse_quadrature=inverse_quadrature
+        self.inverse_quadrature = inverse_quadrature
         self.Omega = Omega
         self.machine_precision = 5e-14
         self.kernel = kernel
@@ -110,7 +110,10 @@ class AdaptiveRefinement:
             tol=self.machine_precision, u_0=u_0, log_results=log_results
         )
         solutions = [ssn_solution, u_input]
-        values = [self.f(K_support @ ssn_solution) + self.g(ssn_solution[:-1]), self.f(K_input @ u_input) + self.g(u_input[:-1])]
+        values = [
+            self.f(K_support @ ssn_solution) + self.g(ssn_solution[:-1]),
+            self.f(K_input @ u_input) + self.g(u_input[:-1]),
+        ]
         best_index = np.argmin(values)
         best_sol = solutions[best_index]
         new_coefs = best_sol[:-1]
